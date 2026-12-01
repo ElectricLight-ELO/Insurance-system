@@ -1,0 +1,56 @@
+' Рисунок 4.10 — Диаграмма контейнеров (уровень 2): Backoffice, администрирование и аудит
+' Подключение: единая обёртка ../core/C4_Container.puml (стили и теги — src/core/styles.puml)
+@startuml
+!include ../core/C4_Container.puml
+
+title АДМИНИСТРАТОР C4 CONTAINER (Microservices DB Partitioning)
+
+Person(admin, "Администратор", "Системный администратор ИС ОСАГО,\nимеет права всех ролей", $tags="staff")
+Person(accountant, "Бухгалтер", "Финансовый специалист страховой компании,\nпроверяет маржу, подписывает отчеты", $tags="staff")
+Person(auditor, "Сотрудник ИБ", "Изучает журнал аудита,\nрасследует инциденты", $tags="staff")
+
+System_Boundary(osago_service, "Информационная система оформления ОСАГО (ИС ОСАГО)") {
+
+    Container(backoffice, "Backoffice", "React SPA", "Админ-панель: пользователи, роли,\nтарифы, журнал аудита, задачи")
+
+    Container(api, "API", "FASTAPI", "REST/HTTPS JSON — авторизация (RBAC),\nадминистрирование, управление тарифами")
+
+    ContainerDb(db_users, "BD_USERS", "PostgreSQL", "Хранит пользователей, роли, права доступа (RBAC)")
+    ContainerDb(db_tarifs, "BD_TARIFS", "PostgreSQL", "Хранит тарифные сетки, коэффициенты и правила расчета")
+    ContainerDb(db_audit, "BD_AUDIT", "PostgreSQL", "Журнал событий аудита и очередь асинхронных задач")
+    ContainerDb(db_files, "BD_DTP", "MongoDB", "Хранит фото ДТП, подписи и файлы документов")
+
+    Container(worker, "Worker", "Python", "Асинхронная обработка: повтор сбойных\nзадач, проверка интеграций, отчеты")
+}
+
+System_Ext(payment_sys, "Платежная система", "Внешняя система проведения платежей", $tags="ext")
+System_Ext(email_sys, "E-mail система", "Внутренняя система обмена письмами", $tags="ext")
+System_Ext(ais_osago, "АИС ОСАГО", "Автоматизированная информационная система", $tags="ext")
+System_Ext(sms_sys, "SMS-шлюз", "Отправка одноразовых кодов", $tags="ext")
+
+Rel(admin, backoffice, "Управляет пользователями и ролями,\nнастраивает тарифы, смотрит аудит", "HTTPS")
+Rel(accountant, backoffice, "Проверяет статусы оплат,\nформирует счета и закрывающие акты", "HTTPS")
+Rel(auditor, backoffice, "Изучает журнал аудита\nи расследует инциденты", "HTTPS")
+
+Rel(backoffice, api, "Администрирование,\nуправление задачами", "REST/HTTPS, JSON")
+
+Rel(api, db_users, "Аутентификация, управление\nпользователями и ролями", "SQL/TCP 5432")
+Rel(api, db_tarifs, "Чтение и изменение\nтарифов и коэффициентов", "SQL/TCP 5432")
+Rel(api, db_audit, "Запись событий безопасности\nи системных логов", "SQL/TCP 5432")
+Rel(api, db_files, "Просматривает и удаляет\nдокументы и фото", "MongoDB/TCP 27017, GridFS/BSON")
+
+Rel(api, worker, "Ставит задачи на повторную\nобработку и формирование отчетов", "SQL, очередь задач в BD_AUDIT")
+
+Rel(api, sms_sys, "Отправляет одноразовый код\nдля входа в систему", "HTTPS, JSON")
+
+Rel(worker, db_audit, "Забирает задачи из очереди\nв статусе pending/failed", "SQL/TCP 5432")
+Rel(worker, db_files, "Удаляет устаревшие файлы\nпо политике хранения", "GridFS/BSON")
+
+Rel(worker, payment_sys, "Проверяет зависшие\nплатежи (по расписанию)", "HTTPS, JSON", $tags="async")
+Rel(worker, ais_osago, "Повторно регистрирует полис\n(по команде администратора)", "HTTPS, JSON", $tags="async")
+Rel(worker, email_sys, "Отправляет уведомления\nо сбоях и отчеты", "SMTP", $tags="async")
+
+Rel(email_sys, admin, "Доставка уведомлений о сбоях\nи отчетов о работе системы", "E-mail", $tags="async")
+Rel(email_sys, accountant, "Доставка счетов, закрывающих актов\nи финансовых отчетов", "E-mail", $tags="async")
+
+@enduml

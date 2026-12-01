@@ -1,0 +1,30 @@
+' Рисунок 4.4 — Локальная диаграмма контекста (уровень 1): Backoffice, администрирование и аудит
+' Подключение: единая обёртка ../core/C4_Context.puml (стили и теги — src/core/styles.puml)
+@startuml
+!include ../core/C4_Context.puml
+HIDE_STEREOTYPE()
+
+title ИС ОСАГО — локальная диаграмма контекста (L1): администрирование и аудит
+
+Person(admin, "Администратор", "Пользователи, роли,\nтарифы, задачи", $tags="staff")
+Person(support, "Оператор поддержки", "Поиск полисов и платежей,\nперезапуск сбойных задач", $tags="staff")
+Person(auditor, "Сотрудник ИБ", "Журнал аудита,\nрасследование инцидентов", $tags="staff")
+Person(accountant, "Бухгалтер", "Финансовые отчёты,\nсчета и акты", $tags="staff")
+
+System(osago, "ИС ОСАГО", "Администрирование пользователей и тарифов,\nуправление задачами, журнал аудита, отчёты", $tags="target")
+
+System_Ext(ais_osago, "АИС ОСАГО (РСА)", "Повторная регистрация договора\nпо команде администратора", $tags="ext")
+System_Ext(email_sys, "E-mail система", "Отчёты, счета, акты,\nуведомления о сбоях", $tags="ext")
+System_Ext(sms_sys, "SMS-шлюз", "Коды входа сотрудников", $tags="ext")
+
+Rel(admin, osago, "Управляет пользователями,\nролями и тарифами", "HTTPS")
+Rel(support, osago, "Ищет полисы, перезапускает задачи", "HTTPS")
+Rel(auditor, osago, "Просматривает и выгружает\nжурнал аудита", "HTTPS")
+Rel(accountant, osago, "Формирует финансовые отчёты", "HTTPS")
+
+Rel(osago, ais_osago, "Регистрирует договор\nпосле перезапуска задачи", "HTTPS, JSON, mTLS", $tags="async")
+Rel(osago, email_sys, "Рассылает отчёты и уведомления о сбоях", "SMTP/STARTTLS 587", $tags="async")
+Rel(osago, sms_sys, "Отправляет код входа", "HTTPS, JSON")
+
+SHOW_LEGEND()
+@enduml
